@@ -1,0 +1,70 @@
+---
+title: "Jumlah Items tiap Product Scale"
+author: "penulis"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r loadlibrary}
+# Memuat paket yang diperlukan untuk koneksi database dan visualisasi
+library(DBI)
+library(ggplot2)
+library(scales)
+```
+
+
+# Pendahuluan
+Laporan ini menyajikan banyaknya item untuk tiap product scale dari database "classicmodels". Proses ini mengintegrasikan *SQL* untuk pengambilan data dan **R** untuk visualisasi.
+
+# Koneksi Database dan Pengambilan Data
+Langkah pertama adalah membangun koneksi antara RStudio dan database MySQL menggunakan fungsi `dbConnect()`
+
+```{r koneksidata}
+con2 <- DBI::dbConnect(odbc::odbc(),
+                      Driver    = "MySQL ODBC 8.0 ANSI Driver", 
+                      Server    = "127.0.0.1",
+                      Database  = "classicmodels",
+                      UID       = "root",
+                      PWD       = "Ochi1808", #sesuaikan dg password masing-masing
+                      Port      = 3306)
+
+```
+
+Setelah koneksi terjalin, kita menggunakan blok kode SQL untuk mendapatkan banyaknya item untuk tiap product scale. Simpan data hasil kueri data dalam suatu data frame R.
+
+```{r kueri1}
+# Mendapatkan data yang diperlukan
+query1 = "SELECT o.ordernumber, country, SUM(quantityordered*priceeach) AS total_values
+FROM orders o
+JOIN orderdetails od ON o.orderNumber=od.orderNumber
+JOIN customers c ON o.customerNumber=c.customerNumber
+WHERE country IN ('Denmark', 'Finland', 'Norway', 'Sweden')
+GROUP BY o.orderNumber;"
+data1 <- dbGetQuery(con2, query1)
+
+data1
+```
+
+# Visualisasi banyaknya item tiap product scale
+Kita menggunakan library `ggplot2` untuk membuat barchart. Fungsi `geom_histogram()` digunakan untuk melihat distribusi frekuensi.
+
+```{r barchart01, eval=FALSE}
+# Membuat barchart untuk banyaknya item tiap product scale
+ggplot(data1, aes(x = total_values)) + 
+  geom_histogram(aes(fill = after_stat(count)),
+                 bins = 15, color="black") + 
+  stat_bin(bins = 15, geom = "text", aes(label = after_stat(count)), vjust= -0.5) +
+  scale_fill_gradient(low = "lightgreen", high = "darkgreen") +
+  scale_x_continuous(labels = label_dollar()) +
+  scale_y_continuous(expand = expansion(c(0,0.15))) +
+  theme_minimal() + 
+  labs(title = "Distribusi Nilai Pesanan di Negara Nordic",
+       subtitle = "Negara : Denmark, Finland, Norway, Sweden",
+       x = "Nilai Pesanan (USD)",
+       y = "Frekuensi")  +
+  theme(legend.position = "none")
+```
